@@ -1,0 +1,13 @@
+.env
+.env.*
+.dev.vars
+
+node_modules
+dist
+.wrangler
+*.log
+*.local
+
+.vscode
+.idea
+.DS_Store
