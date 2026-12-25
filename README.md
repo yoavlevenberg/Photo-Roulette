@@ -4,6 +4,8 @@
 
 משחק מסיבה לקבוצת חברים, עד 10 שחקנים: כל אחד מעלה תמונות מהטלפון, המשחק מערבב אותן, וכולם מנחשים מי העלה כל תמונה. בלי הרשמה ובלי להתקין כלום, רק קישור לחדר.
 
+**לשחק עכשיו:** https://photo-roulette.yoav-apps.workers.dev
+
 | לפני המשחק | ניחוש | חשיפה | סיום |
 |---|---|---|---|
 | ![חדר ההמתנה](docs/screenshots/02-lobby.jpg) | ![ניחוש](docs/screenshots/03-guess.jpg) | ![חשיפה](docs/screenshots/04-reveal.jpg) | ![פודיום](docs/screenshots/05-podium.jpg) |
