@@ -55,8 +55,8 @@ async function handleRoom(request, env, code, action, photoId) {
   }
   if (route === "POST join") {
     if (await tooFast(env.JOIN_LIMIT, request)) return fail("too_many_requests", 429);
-    const { name } = await readJson(request);
-    return reply(await room.join(name, token));
+    const { name, returning } = await readJson(request);
+    return reply(await room.join(name, token, returning === true));
   }
   if (route === "GET live") {
     if (request.headers.get("Upgrade") !== "websocket") return fail("websocket_expected", 426);

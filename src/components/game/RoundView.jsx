@@ -14,8 +14,8 @@ export default function RoundView({ room, players, me, guesses, clockOffset, sen
   const countdown = useCountdown(room.endsAt, clockOffset);
   const msLeft = getReady ? room.roundSeconds * 1000 : countdown;
 
-  const isOwner = room.ownerId === me.id; // the server tells only the owner
-  const options = players.filter((p) => p.photoCount > 0 && p.id !== me.id);
+  // the same names in the same order on every phone, so a glance at a screen gives nothing away
+  const options = players.filter((p) => p.photoCount > 0);
   const myGuess = guesses.find((g) => g.playerId === me.id);
   const hasGuessed = Boolean(myGuess || pending);
   const totalMs = room.roundSeconds * 1000;
@@ -33,11 +33,10 @@ export default function RoundView({ room, players, me, guesses, clockOffset, sen
   const potential = speedPoints(msLeft, totalMs);
   const timeUp = msLeft <= 0;
   const hurry = secondsLeft > 0 && secondsLeft <= 5;
-  const waiting = isOwner || hasGuessed;
 
   useEffect(() => {
-    if (hurry && !waiting) sounds.hurry();
-  }, [hurry, waiting, secondsLeft]);
+    if (hurry && !hasGuessed) sounds.hurry();
+  }, [hurry, hasGuessed, secondsLeft]);
 
   const guess = (player) => {
     if (getReady || hasGuessed || timeUp) return;
@@ -49,7 +48,7 @@ export default function RoundView({ room, players, me, guesses, clockOffset, sen
 
   const columns = options.length > 6 ? 3 : 2;
   // on a short phone the photo gives up height so that every name stays on screen
-  const namesHeight = isOwner ? 60 : Math.ceil(options.length / columns) * 62;
+  const namesHeight = Math.ceil(options.length / columns) * 62;
   const photoHeight = `clamp(150px, calc(100svh - ${224 + namesHeight}px), 40svh)`;
   const pickedId = myGuess?.targetId || pending;
   const nameSize = (player) => {
@@ -64,7 +63,7 @@ export default function RoundView({ room, players, me, guesses, clockOffset, sen
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-[44px] font-bold leading-[0.9]">
-            {isOwner ? "זו התמונה שלך" : "של מי התמונה?"}
+            של מי התמונה?
           </h1>
           <p className="text-cream-soft">
             סיבוב {room.round} מתוך {room.totalRounds}
@@ -96,64 +95,58 @@ export default function RoundView({ room, players, me, guesses, clockOffset, sen
         )}
       </div>
 
-      {isOwner ? (
-        <p className="mt-6 text-center text-lg">כולם מנחשים עכשיו מי העלה אותה. בלי רמזים!</p>
-      ) : (
-        <div
-          className="mt-4 grid gap-0.5 overflow-hidden rounded-xl border-2 border-cream bg-cream"
-          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-        >
-          {options.map((player, index) => {
-            const isRed = (Math.floor(index / columns) + (index % columns)) % 2 === 0;
-            const picked = pickedId === player.id;
-            const alone = index === options.length - 1 && index % columns === 0;
-            return (
-              <button
-                key={player.id}
-                type="button"
-                onClick={() => guess(player)}
-                disabled={getReady || timeUp || hasGuessed}
-                aria-pressed={picked}
-                style={alone ? { gridColumn: "1 / -1" } : undefined}
-                className={`relative h-[60px] min-w-0 text-white transition-[padding] ${picked ? "pe-10 ps-1" : "px-2"} ${isRed ? "bg-red" : "bg-ink"}`}
+      <div
+        className="mt-4 grid gap-0.5 overflow-hidden rounded-xl border-2 border-cream bg-cream"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {options.map((player, index) => {
+          const isRed = (Math.floor(index / columns) + (index % columns)) % 2 === 0;
+          const picked = pickedId === player.id;
+          const alone = index === options.length - 1 && index % columns === 0;
+          return (
+            <button
+              key={player.id}
+              type="button"
+              onClick={() => guess(player)}
+              disabled={getReady || timeUp || hasGuessed}
+              aria-pressed={picked}
+              style={alone ? { gridColumn: "1 / -1" } : undefined}
+              className={`relative h-[60px] min-w-0 text-white transition-[padding] ${picked ? "pe-10 ps-1" : "px-2"} ${isRed ? "bg-red" : "bg-ink"}`}
+            >
+              <span
+                className={`line-clamp-2 break-words font-display font-bold leading-[0.9] transition-opacity ${nameSize(player)} ${
+                  pickedId && !picked ? "opacity-65" : ""
+                }`}
               >
-                <span
-                  className={`line-clamp-2 break-words font-display font-bold leading-[0.9] transition-opacity ${nameSize(player)} ${
-                    pickedId && !picked ? "opacity-65" : ""
-                  }`}
+                {player.name}
+              </span>
+              {picked && (
+                <motion.span
+                  className="absolute inset-y-0 end-1 flex items-center"
+                  initial={{ y: -90, scale: 1.7, rotate: -120 }}
+                  animate={{ y: 0, scale: 1, rotate: 0 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
                 >
-                  {player.name}
-                </span>
-                {picked && (
-                  <motion.span
-                    className="absolute inset-y-0 end-1 flex items-center"
-                    initial={{ y: -90, scale: 1.7, rotate: -120 }}
-                    animate={{ y: 0, scale: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                  >
-                    <PlayerChip name={me.name} size="sm" />
-                  </motion.span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+                  <PlayerChip name={me.name} size="sm" />
+                </motion.span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       <p className="mt-3 flex justify-between text-cream-soft" aria-live="polite">
         <span>
-          {isOwner
-            ? ""
-            : timeUp && !hasGuessed
-              ? "הזמן נגמר"
-              : myGuess
-                ? "הז׳יטון על השולחן"
-                : getReady
-                  ? ""
-                  : `ניחוש נכון עכשיו: ${potential} נקודות`}
+          {timeUp && !hasGuessed
+            ? "הזמן נגמר"
+            : myGuess
+              ? "הז׳יטון על השולחן"
+              : getReady
+                ? ""
+                : `ניחוש נכון עכשיו: ${potential} נקודות`}
         </span>
         <span>
-          {room.guessCount} מתוך {players.length - 1} ניחשו
+          {room.guessCount} מתוך {players.length} ניחשו
         </span>
       </p>
     </div>

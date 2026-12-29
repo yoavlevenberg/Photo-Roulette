@@ -30,6 +30,9 @@ export function cleanName(name) {
   return value;
 }
 
+// "Dana", "dana" and a copy with hidden characters all look the same on screen.
+const nameKey = (name) => name.normalize("NFKC").replace(/[\p{Cf}\p{Mn}]/gu, "").trim().toLowerCase();
+
 export function createState(code, now) {
   return {
     code,
@@ -54,7 +57,11 @@ const photosOf = (state, playerId) => state.photos.filter((p) => p.playerId === 
 export const currentPhoto = (state) =>
   state.photos.find((p) => p.id === state.deck[state.round - 1]) || null;
 
+export const playerNamed = (state, name) =>
+  state.players.find((p) => nameKey(p.name) === nameKey(name)) || null;
+
 export function addPlayer(state, { id, token, name }, now) {
+  if (playerNamed(state, cleanName(name))) throw new GameError("name_taken", 409);
   if (state.players.length >= MAX_PLAYERS) throw new GameError("room_full", 409);
   const player = { id, token, name: cleanName(name), score: 0, lastSeen: now };
   state.players.push(player);
@@ -182,15 +189,14 @@ export function speedPoints(msLeft, totalMs) {
   return Math.round(50 + 150 * ratio ** 1.3);
 }
 
+// The owner of the photo guesses too, so that nobody can tell from a screen whose photo it is.
 export function submitGuess(state, playerId, { round, targetId }, now) {
   requirePhase(state, "play");
   if (round !== state.round || now > state.endsAt) throw new GameError("too_late", 409);
-  const ownerId = currentPhoto(state).playerId;
-  if (playerId === ownerId) throw new GameError("own_photo", 409);
   if (state.guesses.some((g) => g.playerId === playerId)) throw new GameError("already_guessed", 409);
-  if (targetId === playerId || !photosOf(state, targetId).length) throw new GameError("bad_target");
+  if (!photosOf(state, targetId).length) throw new GameError("bad_target");
 
-  const correct = targetId === ownerId;
+  const correct = targetId === currentPhoto(state).playerId;
   state.guesses.push({
     playerId,
     targetId,
@@ -259,8 +265,7 @@ export function tick(state, now, online) {
       state.endsAt = now + state.roundSeconds * 1000;
     }
   } else if (state.phase === "play") {
-    const ownerId = currentPhoto(state).playerId;
-    const waitingFor = state.players.filter((p) => online.has(p.id) && p.id !== ownerId);
+    const waitingFor = state.players.filter((p) => online.has(p.id));
     const everyoneGuessed =
       waitingFor.length > 0 &&
       waitingFor.every((p) => state.guesses.some((g) => g.playerId === p.id));
@@ -295,12 +300,11 @@ export function canSeePhoto(state, playerId, photoId) {
   return false;
 }
 
-// What one player is allowed to know. During a round this must not hint at the owner:
-// no owner id, no list of who guessed, and scores only change at the reveal.
+// What one player is allowed to know. During a round this must not hint at the owner,
+// not even to the owner: no owner id, no list of who guessed, and scores only change at the reveal.
 export function viewFor(state, playerId, online, now) {
   const playing = state.phase === "ready" || state.phase === "play";
   const inRound = inGame(state);
-  const ownerId = inRound ? currentPhoto(state).playerId : null;
   return {
     serverNow: now,
     meId: playerId,
@@ -315,7 +319,7 @@ export function viewFor(state, playerId, online, now) {
       endsAt: state.endsAt,
       photoId: inRound ? state.deck[state.round - 1] : null,
       nextPhotoId: state.phase === "reveal" ? state.deck[state.round] || null : null,
-      ownerId: playing && ownerId !== playerId ? null : ownerId,
+      ownerId: state.phase === "reveal" ? currentPhoto(state).playerId : null,
       readyCount: state.ready.filter((id) => online.has(id)).length,
       guessCount: state.guesses.length,
     },

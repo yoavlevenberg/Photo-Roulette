@@ -108,7 +108,7 @@ async function fullGame() {
     const owner = ownerIn(clients, photoId);
     for (const client of clients) {
       const { room, guesses, players } = client.view;
-      assert.equal(room.ownerId, client === owner ? owner.playerId : null, "owner must stay hidden");
+      assert.equal(room.ownerId, null, "owner must stay hidden");
       assert.equal(guesses.length, 0);
       const secrets = clients.filter((c) => c !== client).map((c) => c.token);
       assert.ok(secrets.every((t) => !JSON.stringify(client.view).includes(t)), "token leaked");
@@ -123,9 +123,10 @@ async function fullGame() {
     await guessers[0].error("already_guessed");
     guessers[1].send("guess", { round, targetId: guessers[0].playerId });
     guessers[2].send("guess", { round, targetId: owner.playerId });
+    owner.send("guess", { round, targetId: owner.playerId }); // guesses too, or the round would wait
     const view = await host.until((v) => v.room.phase === "reveal", "reveal");
     assert.equal(view.room.ownerId, owner.playerId);
-    assert.equal(view.guesses.filter((g) => g.correct).length, 2);
+    assert.equal(view.guesses.filter((g) => g.correct).length, 3);
     host.send("next", { round });
     host.send("next", { round });
   }
@@ -186,7 +187,7 @@ async function tenPlayers() {
     assert.ok(endsAt - views[0].serverNow > roundSeconds * 1000 - 1500, "full time to guess");
     if (round !== 5 && round !== 6) here.forEach((c) => assert.ok(loaded.get(c).has(photoId), "photo before clock"));
     const owner = ownerIn(clients, photoId);
-    here.filter((c) => c !== owner).forEach((c) => c.send("guess", { round, targetId: owner.playerId }));
+    here.forEach((c) => c.send("guess", { round, targetId: owner.playerId }));
     await host.until((v) => v.room.phase === "reveal" && v.room.round === round, "reveal", 4000);
     host.send("next", { round });
   }
@@ -229,8 +230,29 @@ async function badInput() {
   [host, two].forEach((c) => c.ws.close());
 }
 
-const results = await Promise.allSettled([fullGame(), hostDrops(), badInput(), tenPlayers()]);
-["full game", "host drops", "bad input", "ten players"].forEach((name, i) => {
+// One person, two browsers: no second player with the same name, and the seat can be taken back.
+async function sameName() {
+  const [host, two] = await openRoom(["Host", "Two"], 1);
+  const join = async (body, token) => {
+    const response = await post(`/${host.code}/join`, body, token);
+    return { status: response.status, ...(await response.json()) };
+  };
+  assert.equal((await join({ name: "two" })).error, "name_taken");
+  assert.equal((await join({ name: "Two", returning: true })).error, "name_taken"); // connected: not yours
+  assert.equal((await join({ name: "Host" }, two.token)).error, "name_taken"); // renaming
+  assert.equal((await join({ name: "Two" }, two.token)).playerId, two.playerId);
+  two.ws.close();
+  await host.until((v) => !v.players.find((p) => p.id === two.playerId).online, "two left");
+  assert.equal((await join({ name: "Two" })).error, "name_away");
+  const back = new Client(await join({ name: "Two", returning: true }));
+  assert.equal(back.playerId, two.playerId);
+  const view = await back.connect().until((v) => v.players.every((p) => p.online), "two is back");
+  assert.deepEqual([view.players.length, view.myPhotos.length], [2, 1]);
+  [host, back].forEach((c) => c.ws.close());
+}
+
+const results = await Promise.allSettled([fullGame(), hostDrops(), badInput(), tenPlayers(), sameName()]);
+["full game", "host drops", "bad input", "ten players", "same name"].forEach((name, i) => {
   const { status, reason } = results[i];
   console.log(status === "fulfilled" ? "ok  " : "FAIL", name, reason?.stack || "");
 });

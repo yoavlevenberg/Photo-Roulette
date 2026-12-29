@@ -1,6 +1,8 @@
 const MESSAGES = {
   bad_name: "צריך שם של 2 עד 16 תווים",
   room_not_found: "לא מצאנו חדר עם הקוד הזה",
+  name_taken: "יש כבר שחקן בשם הזה בחדר. בחרו שם אחר, ואם זה אתם מחלון אחר, סגרו אותו ונסו שוב",
+  name_away: "יש כבר שחקן בשם הזה, והוא לא מחובר כרגע. אם זה לא אתם, בחרו שם אחר",
   room_full: "החדר מלא (עד 10 שחקנים)",
   not_enough_players: "צריך לפחות 2 שחקנים עם תמונות",
   too_many_photos: "אפשר להעלות עד 5 תמונות",
@@ -63,8 +65,8 @@ export function clearSession(code) {
 
 export const createRoom = async (name) => saveSession(await postJson("", { name }));
 
-export const joinRoom = async (code, name) =>
-  saveSession(await postJson(`/${code}/join`, { name }, loadSession(code)?.token));
+export const joinRoom = async (code, name, returning = false) =>
+  saveSession(await postJson(`/${code}/join`, { name, returning }, loadSession(code)?.token));
 
 export async function roomExists(code) {
   try {

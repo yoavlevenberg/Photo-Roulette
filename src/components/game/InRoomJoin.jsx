@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import Brand from "@/components/Brand";
+import ReturnButton from "@/components/ReturnButton";
 import { Input } from "@/components/ui/input";
 import { errorText, joinRoom } from "@/lib/api";
 
@@ -8,21 +9,28 @@ export default function InRoomJoin({ code, onJoined }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [awayName, setAwayName] = useState(""); // taken by a player who is not connected
 
-  const submit = async (event) => {
+  const join = async (as, returning) => {
+    setBusy(true);
+    setError("");
+    setAwayName("");
+    try {
+      onJoined(await joinRoom(code, as, returning));
+    } catch (err) {
+      setError(errorText(err, "לא הצלחנו להצטרף לחדר"));
+      if (err.code === "name_away") setAwayName(as);
+      setBusy(false);
+    }
+  };
+
+  const submit = (event) => {
     event.preventDefault();
     if (name.trim().length < 2) {
       setError("צריך שם של לפחות 2 אותיות");
       return;
     }
-    setBusy(true);
-    setError("");
-    try {
-      onJoined(await joinRoom(code, name.trim()));
-    } catch (err) {
-      setError(errorText(err, "לא הצלחנו להצטרף לחדר"));
-      setBusy(false);
-    }
+    join(name.trim(), false);
   };
 
   return (
@@ -46,6 +54,7 @@ export default function InRoomJoin({ code, onJoined }) {
             {error}
           </p>
         )}
+        {awayName && <ReturnButton name={awayName} onClick={() => join(awayName, true)} />}
         <button type="submit" disabled={busy} className="btn-red">
           {busy && <Loader2 className="h-5 w-5 animate-spin" />}
           {busy ? "מצטרפים…" : "הצטרפות למשחק"}

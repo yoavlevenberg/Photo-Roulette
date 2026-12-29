@@ -43,11 +43,19 @@ export class Room extends DurableObject {
     return Boolean(this.state);
   }
 
-  join(name, token) {
+  // Whoever comes back from another browser has no token. If the player with that name is not
+  // connected, `returning` (the person said "that is me") gives the same seat back.
+  join(name, token, returning) {
     return this.attempt(async () => {
       this.requireRoom();
       const clean = game.cleanName(name);
       let player = token && this.state.players.find((p) => p.token === token);
+      const holder = game.playerNamed(this.state, clean);
+      if (holder && holder !== player) {
+        if (player || this.online().has(holder.id)) throw new GameError("name_taken", 409);
+        if (!returning) throw new GameError("name_away", 409);
+        player = holder;
+      }
       if (player) player.name = clean;
       else player = game.addPlayer(this.state, this.newIdentity(clean), Date.now());
       await this.commit();

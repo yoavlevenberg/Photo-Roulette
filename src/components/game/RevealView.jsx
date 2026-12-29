@@ -19,11 +19,12 @@ export default function RevealView({ room, players, me, guesses, clockOffset, se
   const isOwner = owner?.id === me.id;
   const isLast = room.round >= room.totalRounds;
   const isHost = room.hostId === me.id;
-  const correctCount = guesses.filter((g) => g.correct).length;
+  const others = guesses.filter((g) => g.playerId !== room.ownerId);
+  const correctCount = others.filter((g) => g.correct).length;
 
   const nameOf = (id) => players.find((p) => p.id === id)?.name || "—";
 
-  const result = isOwner ? "owner" : myGuess?.correct ? "correct" : "wrong";
+  const result = myGuess?.correct ? "correct" : isOwner && !myGuess ? "owner" : "wrong";
   useEffect(() => {
     if (!landed) return;
     if (result === "correct") {
@@ -39,8 +40,8 @@ export default function RevealView({ room, players, me, guesses, clockOffset, se
     title = "של מי התמונה?";
     detail = "הרולטה מסתובבת…";
   } else if (isOwner) {
-    title = "זו התמונה שלך";
-    detail = `${correctCount} מתוך ${guesses.length} זיהו אותך`;
+    title = myGuess && !myGuess.correct ? "שכחת? זו שלך!" : "זו התמונה שלך";
+    detail = others.length ? `${correctCount} מתוך ${others.length} זיהו אותך` : "אף אחד אחר לא ניחש";
   } else if (myGuess?.correct) {
     title = "צדקת!";
     detail = `קיבלת ${myGuess.points} נקודות`;
@@ -53,8 +54,10 @@ export default function RevealView({ room, players, me, guesses, clockOffset, se
   const earned = (id) => guesses.find((g) => g.playerId === id)?.points || 0;
   const guessText = (id) => {
     if (!landed) return "";
-    if (id === room.ownerId) return "בעל/ת התמונה";
     const target = guesses.find((g) => g.playerId === id)?.targetId;
+    if (id === room.ownerId) {
+      return target && target !== id ? `בעל/ת התמונה, ניחוש: ${nameOf(target)}` : "בעל/ת התמונה";
+    }
     return target ? `ניחוש: ${nameOf(target)}` : "בלי ניחוש";
   };
   const ranked = players

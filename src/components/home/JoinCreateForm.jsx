@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import ReturnButton from "@/components/ReturnButton";
 import { Input } from "@/components/ui/input";
 
 const TABS = [
@@ -7,7 +8,7 @@ const TABS = [
   { id: "join", label: "יש לי קוד" },
 ];
 
-export default function JoinCreateForm({ onCreate, onJoin, busy = false, serverError = "" }) {
+export default function JoinCreateForm({ onCreate, onJoin, busy = false, serverError = "", awayName = "", onReturn }) {
   const [mode, setMode] = useState("create");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -91,6 +92,8 @@ export default function JoinCreateForm({ onCreate, onJoin, busy = false, serverE
             {error || serverError}
           </p>
         )}
+
+        {mode === "join" && awayName && <ReturnButton name={awayName} onClick={onReturn} />}
 
         <button type="submit" disabled={busy} className="btn-red">
           {busy && <Loader2 className="h-5 w-5 animate-spin" />}

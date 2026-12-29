@@ -10,6 +10,7 @@ export default function Home() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [away, setAway] = useState(null); // { code, name } taken by a player who is not connected
 
   const handleCreate = async (name) => {
     setBusy(true);
@@ -23,14 +24,16 @@ export default function Home() {
     }
   };
 
-  const handleJoin = async (code, name) => {
+  const handleJoin = async (code, name, returning = false) => {
     setBusy(true);
     setError("");
+    setAway(null);
     try {
-      const session = await joinRoom(code, name);
+      const session = await joinRoom(code, name, returning);
       navigate(`/room/${session.code}`);
     } catch (err) {
       setError(errorText(err, "לא הצלחנו להצטרף, נסו שוב"));
+      if (err.code === "name_away") setAway({ code, name });
       setBusy(false);
     }
   };
@@ -51,7 +54,14 @@ export default function Home() {
             </p>
           </section>
 
-          <JoinCreateForm onCreate={handleCreate} onJoin={handleJoin} busy={busy} serverError={error} />
+          <JoinCreateForm
+            onCreate={handleCreate}
+            onJoin={handleJoin}
+            busy={busy}
+            serverError={error}
+            awayName={away?.name}
+            onReturn={() => handleJoin(away.code, away.name, true)}
+          />
         </main>
 
         <HowItWorks />

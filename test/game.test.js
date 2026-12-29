@@ -84,6 +84,7 @@ test("points are added at the reveal, and faster answers earn more", () => {
   const [fast, slow] = guessers(state);
   game.submitGuess(state, fast, { round: 1, targetId: owner(state) }, 0);
   game.submitGuess(state, slow, { round: 1, targetId: owner(state) }, 10_000);
+  game.submitGuess(state, owner(state), { round: 1, targetId: fast }, 10_000);
   game.tick(state, 10_000, all);
   game.tick(state, 10_000 + game.ALL_GUESSED_MS, all);
   assert.equal(state.phase, "reveal");
@@ -129,12 +130,39 @@ test("invalid guesses are refused", () => {
   start(state);
   const [one, two] = guessers(state);
   const targetId = owner(state);
-  assert.throws(() => game.submitGuess(state, targetId, { round: 1, targetId: one }, 1), code("own_photo"));
   assert.throws(() => game.submitGuess(state, one, { round: 2, targetId }, 1), code("too_late"));
   assert.throws(() => game.submitGuess(state, one, { round: 1, targetId }, 20_001), code("too_late"));
-  assert.throws(() => game.submitGuess(state, one, { round: 1, targetId: one }, 1), code("bad_target"));
+  assert.throws(() => game.submitGuess(state, one, { round: 1, targetId: "nobody" }, 1), code("bad_target"));
   game.submitGuess(state, two, { round: 1, targetId }, 1);
   assert.throws(() => game.submitGuess(state, two, { round: 1, targetId }, 2), code("already_guessed"));
+});
+
+test("the owner guesses like everyone else and is told nothing", () => {
+  const state = room();
+  start(state);
+  const id = owner(state);
+  const [other, last] = guessers(state);
+  const same = (view) => JSON.stringify({ ...view, meId: null, myPhotos: null });
+  assert.equal(same(game.viewFor(state, id, all, 1)), same(game.viewFor(state, other, all, 1)));
+  game.submitGuess(state, other, { round: 1, targetId: other }, 0); // a wrong guess: themselves
+  game.submitGuess(state, last, { round: 1, targetId: id }, 0);
+  game.tick(state, 1, all);
+  assert.equal(state.endsAt, 20_000); // the round waits for the owner too
+  game.submitGuess(state, id, { round: 1, targetId: id }, 1);
+  game.tick(state, 1, all);
+  game.tick(state, 1 + game.ALL_GUESSED_MS, all);
+  assert.equal(state.phase, "reveal");
+  assert.equal(game.viewFor(state, other, all, 1000).room.ownerId, id);
+  const score = (who) => state.players.find((p) => p.id === who).score;
+  assert.deepEqual([score(id), score(other)], [200, 0]);
+});
+
+test("two players cannot have the same name", () => {
+  const state = room();
+  for (const name of ["Player a", " player  A ", "Player\u200f a"]) {
+    assert.throws(() => game.addPlayer(state, { id: "x", token: "x", name }, 0), code("name_taken"));
+  }
+  assert.equal(game.addPlayer(state, { id: "x", token: "x", name: "Player aa" }, 0).id, "x");
 });
 
 test("only the host controls the game", () => {
@@ -164,6 +192,7 @@ test("a round does not wait for players who left", () => {
   start(state);
   const [stays] = guessers(state);
   game.submitGuess(state, stays, { round: 1, targetId: owner(state) }, 1000);
+  game.submitGuess(state, owner(state), { round: 1, targetId: stays }, 1000);
   game.tick(state, 1000, new Set([stays, owner(state)]));
   assert.equal(state.endsAt, 1000 + game.ALL_GUESSED_MS);
 });
@@ -219,6 +248,6 @@ test("limits on players, names and photos", () => {
   const state = room(5);
   assert.throws(() => game.addPhoto(state, "a", { id: "x" }, 0), code("too_many_photos"));
   assert.throws(() => game.cleanName(" a "), code("bad_name"));
-  for (let i = 3; i < 10; i += 1) game.addPlayer(state, { id: `p${i}`, token: `${i}`, name: "Extra" }, 0);
+  for (let i = 3; i < 10; i += 1) game.addPlayer(state, { id: `p${i}`, token: `${i}`, name: `Extra ${i}` }, 0);
   assert.throws(() => game.addPlayer(state, { id: "z", token: "z", name: "Extra" }, 0), code("room_full"));
 });
