@@ -7,6 +7,14 @@
     <meta name="theme-color" content="#0b4633" />
     <meta name="description" content="פוטו רולט: משחק מסיבות שבו כל שחקן מעלה 5 תמונות, המערכת מערבבת, ואתם מנחשים של מי התמונה נגד השעון." />
     <title>פוטו רולט · של מי התמונה?</title>
+    <!-- Visit counter: no cookies and no names. Runs only on the published site. Room codes are removed. -->
+    <script>
+      window.cleanVisit = (type, data) => {
+        const clean = (address) => (address || '').replace(/[?#].*$/, '').replace(/\/room\/.*$/, '/room');
+        return { ...data, url: '/photo-roulette' + clean(data.url).replace(/^https?:\/\/[^/]+/, ''), referrer: clean(data.referrer) };
+      };
+    </script>
+    <script defer src="https://cloud.umami.is/script.js" data-website-id="c6e1c592-159b-4a01-8ffb-86bed2c581a6" data-domains="photo-roulette.yoav-apps.workers.dev" data-before-send="cleanVisit"></script>
   </head>
   <body>
     <div id="root"></div>
